@@ -443,23 +443,37 @@ body.shot .wb { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0;
 body.shot .page { padding: 10px; max-width: none; }
 body.shot .plate { padding: 10px; }
 body.shot .pane { height: calc(100vh - 80px) !important; }
+
+/* ---------- solid background; a title-only header; the setup strip sits at the top of Fig. 1 ---------- */
+body { background-image: none; }
+.tb { display: block; border: 1.5px solid var(--ink); background: var(--sheet); }
+.tb-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; padding: 9px 18px 10px; border: 0; }
+.tb h1 { font-size: clamp(22px, 2.6vw, 32px); }
+.tb .kicker { margin: 0; }
+.ctl.tb-grid { margin: 0 0 12px; border: 1px solid var(--rule-2); background: var(--sheet); border-radius: 2px; }
+body.shot .ctl { display: none !important; }
+.ctl.tb-grid { grid-template-columns: minmax(230px, 1.1fr) minmax(190px, 1fr) minmax(0, 2.5fr); }
+.ctl.tb-grid > .tb-c { border: 0; border-right: 1px solid var(--rule-2); grid-column: auto; }
+.ctl.tb-grid > .tb-c:nth-child(3) { border-right: 0; }
+.ctl.tb-grid > .tb-c:nth-child(4) { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--rule-2); }
+.lead { margin: 0 0 14px; max-width: 86ch; color: var(--ink-2); font-size: 14px; }
+@media (max-width: 1300px) {
+  .ctl.tb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ctl.tb-grid > .tb-c:nth-child(2) { border-right: 0; }
+  .ctl.tb-grid > .tb-c:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--rule-2); }
+}
+@media (max-width: 560px) {
+  .ctl.tb-grid { grid-template-columns: minmax(0, 1fr); }
+  .ctl.tb-grid > .tb-c { grid-column: 1 / -1; border-right: 0; }
+  .ctl.tb-grid > .tb-c + .tb-c { border-top: 1px solid var(--rule-2); }
+}
 </style>
 </head>
 <body>
 <div class="page">
 
   <header class="tb">
-    <div class="tb-name">
-      <p class="kicker">Mathematical optimization · algorithms · live solver</p>
-      <h1>Optimization Explorer</h1>
-      <p class="tb-sub">Watch 58 optimization algorithms search for the best design, one iteration at a time: from golden-section search and Newton's method to SQP, the simplex method, branch and bound, ant colonies, NSGA-II, Bayesian optimization and topology optimization. Pick a problem class, press play, read every update, then type your own objective and constraints and download a report.</p>
-    </div>
-    <dl class="tb-grid">
-      <div class="tb-c c1"><dt>Case library</dt><dd class="row"><select class="sel grow" id="caseSel" aria-label="Case library"></select><button class="btn" id="caseReset" title="Restore this case's original settings">Reset</button></dd></div>
-      <div class="tb-c"><dt>Status</dt><dd class="tb-beh" id="tbBeh"></dd></div>
-      <div class="tb-c span2"><dt>Problem class</dt><dd><div class="seg grid" id="clsSeg" role="group" aria-label="Problem class"></div></dd></div>
-      <div class="tb-c span2"><dt>Problem in force</dt><dd class="tb-rule" id="tbRule"></dd></div>
-    </dl>
+    <div class="tb-name"><h1>Optimization Explorer</h1><p class="kicker">Mathematical optimization · algorithms · live solver</p></div>
   </header>
 
   <nav class="jump" aria-label="Sections">
@@ -480,6 +494,12 @@ body.shot .pane { height: calc(100vh - 80px) !important; }
     <main class="results">
       <section class="plate" id="fig1">
         <div class="plate-h"><span class="fig">Fig. 1</span><h2 id="f1title">The landscape and the search</h2></div>
+        <dl class="tb-grid ctl" aria-label="Setup">
+          <div class="tb-c c1"><dt>Case library</dt><dd class="row"><select class="sel grow" id="caseSel" aria-label="Case library"></select><button class="btn" id="caseReset" title="Restore this case's original settings">Reset</button></dd></div>
+          <div class="tb-c"><dt>Status</dt><dd class="tb-beh" id="tbBeh"></dd></div>
+          <div class="tb-c span2"><dt>Problem class</dt><dd><div class="seg grid" id="clsSeg" role="group" aria-label="Problem class"></div></dd></div>
+          <div class="tb-c span2"><dt>Problem in force</dt><dd class="tb-rule" id="tbRule"></dd></div>
+        </dl>
         <div class="intro" id="caseNote"></div>
         <div class="v3top">
           <div class="tools left">
@@ -539,6 +559,7 @@ body.shot .pane { height: calc(100vh - 80px) !important; }
 
       <section class="plate" id="fig6">
         <div class="plate-h"><span class="fig">Fig. 6</span><h2>Learn: how optimization works</h2></div>
+        <p class="lead">Watch 58 optimization algorithms search for the best design, one iteration at a time: from golden-section search and Newton's method to SQP, the simplex method, branch and bound, ant colonies, NSGA-II, Bayesian optimization and topology optimization. Pick a problem class, press play, read every update, then type your own objective and constraints and download a report.</p>
         <div class="learn" id="learn"></div>
         <h3 class="sub">Choosing an algorithm</h3>
         <div class="tscroll"><table class="guide" id="guide"></table></div>
