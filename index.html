@@ -236,7 +236,7 @@ h3.h { margin: 0 0 8px; font-size: 11px; font-weight: 650; letter-spacing: .1em;
 .cread b { font-family: var(--f-math); font-weight: 600; color: var(--ink); }
 .mt { font-family: var(--f-math); fill: var(--ink-2); font-size: 12px; }
 .mt.tick { font-size: 11px; fill: var(--ink-3); }
-.mt.lab { font-family: var(--f-ui); font-size: 10.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; fill: var(--ink-3); }
+.mt.lab { font-family: var(--f-math); font-style: italic; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; fill: var(--ink-2); }
 .gl { stroke: var(--grid-line); stroke-width: 1; }
 .axis { stroke: var(--ink-3); stroke-width: 1; }
 .hover-l { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; }
@@ -2507,7 +2507,7 @@ class MapView {
     const segPath = (seg) => { const p = new Path2D(); for (let k = 0; k < seg.length; k += 4) { p.moveTo(this.sx(this._gx(seg[k])), this.sy(this._gy(seg[k + 1]))); p.lineTo(this.sx(this._gx(seg[k + 2])), this.sy(this._gy(seg[k + 3]))); } return p; };
     if (fd && this.showCont && fd.lines) {
       c.lineWidth = 0.9;
-      fd.lines.forEach((L, i) => { c.strokeStyle = rgba(isDark() ? '#eaf2ff' : '#18211b', i % 4 === 3 ? 0.42 : 0.22); c.stroke(segPath(L.seg)); });
+      fd.lines.forEach((L, i) => { c.strokeStyle = rgba(isDark() ? '#eef2f7' : '#18211b', i % 4 === 3 ? 0.42 : 0.22); c.stroke(segPath(L.seg)); });
     }
     if (fd && fd.mask && this.showCons) {
       const hl = this._hatch || (this._hatch = document.createElement('canvas'));
@@ -2689,7 +2689,7 @@ class Surface3D {
     const lp = [];
     const gx = (i) => (i / (G - 1)) * 2 - 1;
     if (fd.lines) fd.lines.forEach((L) => { const z = zOf(L.l) + 0.004; for (let k = 0; k < L.seg.length; k += 4) lp.push(gx(L.seg[k]), gx(L.seg[k + 1]), z, gx(L.seg[k + 2]), gx(L.seg[k + 3]), z); });
-    if (lp.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); this.grp.add(new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color: isDark() ? 0xeaf2ff : 0x18211b, transparent: true, opacity: 0.32 }))); }
+    if (lp.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); this.grp.add(new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color: isDark() ? 0xeef2f7 : 0x18211b, transparent: true, opacity: 0.32 }))); }
     // constraint boundaries
     if (fd.cons) fd.cons.forEach((C) => {
       const cp = [];
@@ -2702,7 +2702,7 @@ class Surface3D {
     // base frame
     const fr = [-1, -1, 0, 1, -1, 0, 1, -1, 0, 1, 1, 0, 1, 1, 0, -1, 1, 0, -1, 1, 0, -1, -1, 0];
     const g4 = new THREE.BufferGeometry(); g4.setAttribute('position', new THREE.Float32BufferAttribute(fr, 3));
-    this.grp.add(new THREE.LineSegments(g4, new THREE.LineBasicMaterial({ color: isDark() ? 0x6f8db5 : 0x66726a })));
+    this.grp.add(new THREE.LineSegments(g4, new THREE.LineBasicMaterial({ color: isDark() ? 0x8c98aa : 0x66726a })));
     this.need = true;
   }
   /* world (x, y) → scene coordinates, z from the field at that point */
@@ -2773,8 +2773,8 @@ function lineChart(o) {
     for (let e = y0; e <= y1; e += step) s += `<line x1="${pl}" x2="${pl + iw}" y1="${Y(10 ** e)}" y2="${Y(10 ** e)}" ${cls('gl', pal && pal.grid)}/><text x="${pl - 6}" y="${Y(10 ** e) + 4}" text-anchor="end" class="mt tick" ${pal ? `fill="${pal.ink3}" font-size="11"` : ''}>10<tspan dy="-5" font-size="8">${e}</tspan></text>`;
   } else for (const v of niceTicks(y0, y1, 5)) s += `<line x1="${pl}" x2="${pl + iw}" y1="${Y(v)}" y2="${Y(v)}" ${cls('gl', pal && pal.grid)}/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" class="mt tick" ${pal ? `fill="${pal.ink3}" font-size="11"` : ''}>${fmtN(v, 4)}</text>`;
   s += `<line x1="${pl}" x2="${pl}" y1="${pt}" y2="${pt + ih}" ${cls('axis', pal && pal.ink3)}/><line x1="${pl}" x2="${pl + iw}" y1="${pt + ih}" y2="${pt + ih}" ${cls('axis', pal && pal.ink3)}/>`;
-  if (o.xlab) s += `<text x="${pl + iw}" y="${H - 4}" text-anchor="end" class="mt lab" ${pal ? `fill="${pal.ink3}" font-size="10.5" font-family="Arial"` : ''}>${esc(o.xlab)}</text>`;
-  if (o.ylab) s += `<text x="12" y="${pt + 2}" text-anchor="start" class="mt lab" transform="rotate(-90 12 ${pt + 2}) translate(-${ih} 0)" ${pal ? `fill="${pal.ink3}" font-size="10.5" font-family="Arial"` : ''}>${esc(o.ylab)}</text>`;
+  if (o.xlab) s += `<text x="${pl + iw}" y="${H - 4}" text-anchor="end" class="mt lab" ${pal ? `fill="${pal.ink3}" font-size="10.5" font-family="Archivo, Arial"` : ''}>${esc(o.xlab)}</text>`;
+  if (o.ylab) s += `<text x="12" y="${pt + 2}" text-anchor="start" class="mt lab" transform="rotate(-90 12 ${pt + 2}) translate(-${ih} 0)" ${pal ? `fill="${pal.ink3}" font-size="10.5" font-family="Archivo, Arial"` : ''}>${esc(o.ylab)}</text>`;
   if (o.band) for (const b of o.band) {
     const up = b.data.filter((d) => Number.isFinite(d[2]) && (!o.ylog || d[2] > 0)).map((d) => `${X(d[0]).toFixed(1)},${Y(d[2]).toFixed(1)}`);
     const dn = b.data.filter((d) => Number.isFinite(d[1]) && (!o.ylog || d[1] > 0)).map((d) => `${X(d[0]).toFixed(1)},${Y(d[1]).toFixed(1)}`).reverse();
@@ -4017,12 +4017,12 @@ KC.raceIt = () => 2000; KC.raceEv = () => 50000;
 /* =====================================================================
    Fig. 5: report builder (HTML / print / Markdown / JSON / CSV)
    ===================================================================== */
-const REPORT_CSS = `body{font:15px/1.55 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#18211b;max-width:880px;margin:32px auto;padding:0 24px;background:#fff}
+const REPORT_CSS = `@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap");body{font:15px/1.55 "Archivo","Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#18211b;max-width:880px;margin:32px auto;padding:0 24px;background:#fff}
 h1{font-size:26px;margin:0 0 2px;letter-spacing:.01em}h2{font-size:17px;margin:28px 0 8px;padding-bottom:4px;border-bottom:1.5px solid #18211b;text-transform:uppercase;letter-spacing:.06em}
 .meta{color:#66726a;font-size:13px;margin-bottom:18px}.kick{color:#1b4f9c;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0 10px}th,td{border-bottom:1px solid #d5ddd0;padding:5px 8px;text-align:left;vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#66726a}
 td.v,.num{font-family:"STIX Two Text","Cambria Math",Georgia,serif;font-variant-numeric:tabular-nums}.math{font-family:"STIX Two Text","Cambria Math",Georgia,serif;font-size:16px;background:#f5f8f2;border:1px solid #d5ddd0;padding:8px 12px}
-.math i,i{font-style:italic}.tb-k{font-family:Arial,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#66726a}
+.math i,i{font-style:italic}.tb-k{font-family:"Archivo",Arial,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#66726a}
 img.fig{width:100%;border:1px solid #d5ddd0}.cap{color:#66726a;font-size:12.5px;margin:4px 0 0}svg{width:100%;height:auto;display:block}
 .ok-t{color:#26743f;font-weight:700}.bad-t{color:#b0361f;font-weight:700}.warn-t{color:#94620a;font-weight:700}.notes{white-space:pre-wrap;background:#fffbea;border-left:3px solid #c48400;padding:8px 12px}
 pre{background:#f5f8f2;border:1px solid #d5ddd0;padding:8px;font-size:12.5px;white-space:pre-wrap}.hint{color:#66726a}.chip{font-size:11px}
@@ -4664,14 +4664,14 @@ function lp3d(P, trace, cur, extra) {
     for (let i = 1; i < pts.length - 1; i++) [pts[0], pts[i], pts[i + 1]].forEach((p) => pos.push(p.x, p.y, p.z));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
     const isB = ri >= lp.A.length + (extra ? extra.length : 0);
-    s3.grp.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: isB ? (dark ? 0x3a5f92 : 0xb9c7b3) : CATX[ri % CATX.length].replace('#', '0x') * 1, transparent: true, opacity: isB ? 0.25 : 0.42, side: THREE.DoubleSide, depthWrite: false })));
+    s3.grp.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: isB ? (dark ? 0x4d5a6e : 0xb9c7b3) : CATX[ri % CATX.length].replace('#', '0x') * 1, transparent: true, opacity: isB ? 0.25 : 0.42, side: THREE.DoubleSide, depthWrite: false })));
     const eg = new THREE.BufferGeometry().setFromPoints(pts.concat([pts[0]]));
-    s3.grp.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: dark ? 0xeaf2ff : 0x18211b, transparent: true, opacity: 0.55 })));
+    s3.grp.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: dark ? 0xeef2f7 : 0x18211b, transparent: true, opacity: 0.55 })));
   });
   // axes
   const ax = [[[0, 0, 0], [M[0], 0, 0]], [[0, 0, 0], [0, M[1], 0]], [[0, 0, 0], [0, 0, M[2]]]];
   ax.forEach((a, i) => s3.grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(a.map(sc)), new THREE.LineBasicMaterial({ color: [0xe04a2f, 0x2e9e5a, 0x3d7dd8][i] }))));
-  fv.forEach((v) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshLambertMaterial({ color: dark ? 0xb9cbe8 : 0x445047 })); m.position.copy(sc(v.x)); s3.grp.add(m); });
+  fv.forEach((v) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshLambertMaterial({ color: dark ? 0xc4ccd8 : 0x445047 })); m.position.copy(sc(v.x)); s3.grp.add(m); });
   if (trace && trace.length) {
     const pts = trace.map((r) => sc(r.x.map((t) => Math.min(t, M[0] * 4))));
     s3.ovl.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffa000 })));
@@ -5923,7 +5923,7 @@ const KTO = kind({
     els.forEach((e, i) => { const ex = Math.floor(e / P.nely), ey = e % P.nely, h = th * clamp(r.x[e], 0, 1); M4.makeScale(1, 1, h); M4.setPosition(-1 + (ex + 0.5) * sc, (P.nely / 2 - ey - 0.5) * sc, h / 2); im.setMatrixAt(i, M4); });
     im.count = els.length; s3.grp.add(im);
     const fr = [-1, -P.nely / 2 * sc, 0, 1, -P.nely / 2 * sc, 0, 1, P.nely / 2 * sc, 0, -1, P.nely / 2 * sc, 0, -1, -P.nely / 2 * sc, 0];
-    s3.grp.add(new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(fr, 3)), new THREE.LineBasicMaterial({ color: isDark() ? 0x6f8db5 : 0x66726a })));
+    s3.grp.add(new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(fr, 3)), new THREE.LineBasicMaterial({ color: isDark() ? 0x8c98aa : 0x66726a })));
     s3.need = true;
   },
   legend: () => '<span><i style="background:var(--ink)"></i>solid (x = 1)</span><span><i style="background:var(--field)"></i>void (x = 0)</span><span><i style="background:#f6d6cd"></i>forced void</span><span><i style="background:#3c5aaa"></i>forced solid</span><span style="color:var(--ok)">▲ supports</span><span style="color:var(--red)">↓ load</span>',
