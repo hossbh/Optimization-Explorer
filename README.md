@@ -44,7 +44,7 @@ Every class takes your own input:
 
 ## What you can do
 
-- **Case library:** 72 cases across the ten classes; 27 of them are guided experiments in the Learn section. Each case is explained in three short parts (what it is, why it happens, what to keep in mind), and each problem class and algorithm gives its mathematics and its assumptions.
+- **Case library:** 72 cases across the ten classes; 27 of them are guided experiments in the Learn section. Each case is explained in three short parts (what it is, why it happens, what to keep in mind), and each problem class and algorithm gives its mathematics and its assumptions. A Sources line under each case links what was looked up and lists what was recomputed.
 - **Watch and step:** play, pause, step one iteration, or run to the end. The map, the 3-D view, the convergence charts and the algorithm panel update live.
 - **Read the algorithm:** Fig. 3 shows the update rule, the steps with your current parameter values, what happened in this iteration, the exact derivatives, and a full iteration log.
 - **Check the answer:** at the end, the gradient and Hessian eigenvalues, or for constrained problems the KKT conditions, Lagrange multipliers (shadow prices) and the second-order test on the tangent space; LP results come with reduced costs, shadow prices and the dual.
