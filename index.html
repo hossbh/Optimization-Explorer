@@ -3920,6 +3920,11 @@ const REF_SRC = {
   "tsp": ["Wikipedia: Travelling salesman problem", "https://en.wikipedia.org/wiki/Travelling_salesman_problem"],
   "truss": ["Wikipedia: Truss bridge", "https://en.wikipedia.org/wiki/Truss_bridge"],
   "tf": ["Wikipedia: Test functions for optimization", "https://en.wikipedia.org/wiki/Test_functions_for_optimization"],
+  "unm": ["University of New Mexico notes: Newton’s method", "https://math.unm.edu/~motamed/Teaching/HPSC/newton.html"],
+  "lo13": ["Lewis and Overton 2013", "https://cs.nyu.edu/overton/papers/pdffiles/nsoquasi.pdf"],
+  "gob": ["Gobbi et al., optimal beams in bending", "https://re.public.polimi.it/bitstream/11311/1000393/5/11311-1000393_Ballo.pdf"],
+  "cofe": ["CoFE documentation: ten-bar truss", "https://vtpasquale.github.io/NASTRAN_CoFE/2._Examples/b._Optimization/1._10-Bar_Truss_Sizing"],
+  "patn": ["Patnaik et al. 1997, NASA TM-4743", "https://ntrs.nasa.gov/api/citations/19970028850/downloads/19970028850.pdf"],
 };
 const CASE_REFS = {
   "rosen-bfgs": [["rosen", "a 1960 test function: the valley is easy to find, the minimum is not"], ["bfgs", "curvature learned from gradients"]],
@@ -3958,8 +3963,10 @@ const CASE_REFS = {
   "vessel-pen": [["pen", "the size of the penalty and conditioning"]],
   "line-golden": [["gold", "one valley, constant shrink factor"]],
   "line-brent": [["brent", "parabolic steps with golden section as a fallback"]],
+  "line-newton-flat": [["unm", "ratio (m − 1)/m at a root of multiplicity m, and an m-fold step restores the speed"]],
   "line-forrester": [["gold", "with several minima it finds one of them"]],
   "line-armijo": [["arm", "the decrease test, halving, and why exact searches waste effort"]],
+  "line-kink": [["lo13", "at a kink the gradient need not vanish"]],
   "lp-wyndor": [["sim", "moving along edges between corners"]],
   "lp-diet": [["sim", "phase one, and what a positive result means"]],
   "lp-klee": [["klee", "all corners are visited"]],
@@ -3978,6 +3985,7 @@ const CASE_REFS = {
   "tsp-circle-ga": [["ga", "combining with local search"]],
   "moo-nsga-fon": [["moo", "non-dominated sorting and crowding distance"], ["tf", "the Fonseca–Fleming function"]],
   "moo-ws-fon": [["moo", "weighted sums as one way to combine objectives"]],
+  "moo-beam": [["gob", "the trade-off between mass and compliance of a beam"]],
   "moo-zdt3": [["tf", "the test function"]],
   "moo-binh-eps": [["moo", "the ε-constraint method"], ["tf", "the Binh and Korn function"]],
   "bo-forrester": [["bo", "costly functions and expected improvement"]],
@@ -3987,6 +3995,9 @@ const CASE_REFS = {
   "topo-cant": [["mich", "bars crossing at right angles; infinitely many in the ideal"]],
   "topo-bridge": [["topo", "penalised densities"]],
   "topo-lbrk": [["topo", "mesh dependence and filters"]],
+  "truss-ten-sqp": [["cofe", "5060.85 lb with stress and displacement limits"]],
+  "truss-ten-fsd": [["cofe", "1593.2 lb with stress limits only"], ["patn", "a fully stressed design is optimal only under conditions"]],
+  "truss-fsd-disp": [["patn", "5741 lb by scaling, about 13% too heavy"]],
   "truss-pratt": [["truss", "diagonals in tension, verticals in compression"]],
 };
 const CASE_CALC = {
@@ -4259,7 +4270,7 @@ const XPL_CASES = {
   'ilp-round': [
     'The obvious shortcut and why it fails.',
     'The optimal integer point is not close to the LP optimum but at the other end of the region. Rounding looks only at the immediate neighbours.',
-    'Here 34 instead of 40 is a loss of 15%. Even the best of the neighbours, (3, 3), gives only 39. The LP value 41.25 shows at least how much a better solution could bring.',
+    'Here 34 instead of 40 is a loss of 15%. Even the best of the neighbours, (3, 3), gives only 39. Even the best of the neighbours, (3, 3), gives only 39. The LP value 41.25 shows at least how much a better solution could bring.',
   ],
   'ilp-gomory': [
     'Cutting off corners without losing a single integer point.',
