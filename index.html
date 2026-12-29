@@ -169,6 +169,16 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 14px; background: va
 .cap { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); max-width: 110ch; }
 .intro { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--blue); background: var(--card); max-width: 130ch; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 .intro b { color: var(--ink); font-weight: 650; }
+/* explanations under the short note */
+.xpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px 22px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule-2); }
+.xpl p, .xpl-t p { margin: 2px 0 0; max-width: 68ch; }
+.xpl-h { display: block; }
+.xpl-m { font-family: var(--f-math); font-size: 1.07em; color: var(--ink); overflow-wrap: anywhere; }
+.xpl-m sub, .xpl-m sup { font-size: .74em; line-height: 0; }
+.xpl-t { margin-top: 8px; }
+.grp-b .xpl-t { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.xpl-t summary { cursor: pointer; color: var(--blue); font-weight: 600; width: fit-content; }
+.xpl-t summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 650; letter-spacing: .02em; border: 1px solid currentColor; white-space: nowrap; vertical-align: middle; }
 .chip.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .chip.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
@@ -3548,7 +3558,7 @@ function loadProblem(force) {
   restart();
   updStatement();
   buildLab();
-  $('caseNote').innerHTML = CUR.caseNote || `<b>${esc(CLS[S.cls].name)}.</b> ${CLS[S.cls].blurb}`;
+  $('caseNote').innerHTML = CUR.caseNote || `<b>${esc(CLS[S.cls].name)}.</b> ${CLS[S.cls].blurb}` + xplTopicCols('class.' + S.cls);
   CUR.caseNote = null;
 }
 function updStatement() { $('tbRule').innerHTML = CUR.K.statement(CUR.P); }
@@ -3561,7 +3571,7 @@ function buildSetup() {
   const stp = K.stopParams ? K.stopParams(cls).map((p) => ctlHTML(p, S.st[p.k], 'st')).join('') : '';
   const grp = (n, t, body, open = true) => `<details class="grp"${open ? ' open' : ''}><summary class="grp-h"><span class="grp-n">${n}</span><span class="grp-t">${t}</span></summary><div class="grp-b">${body}</div></details>`;
   let h = grp(1, 'Problem', K.problemGroup(S, P, cls));
-  h += grp(2, 'Algorithm', `<div class="pc"><span class="pc-l">Method</span>${algoSel}</div><p class="adesc">${A.desc}</p>${params || '<p class="hint">No parameters to tune.</p>'}`);
+  h += grp(2, 'Algorithm', `<div class="pc"><span class="pc-l">Method</span>${algoSel}</div><p class="adesc">${A.desc}</p>${xplAlgo(cls, A)}${params || '<p class="hint">No parameters to tune.</p>'}`);
   const start = (K.startGroup ? K.startGroup(S, P, cls) : '') + (A.stoch !== false && K.usesSeed !== false ? `<div class="pf"><label class="pf-l" title="Random numbers are seeded: the same seed gives the same run"><span>Random seed</span></label><div class="row" style="flex-wrap:nowrap;gap:4px"><input class="fld-i" id="seedIn" value="${S.seed}" inputmode="numeric"><button class="btn sm" id="seedDice" title="New random seed">🎲</button></div></div>` : '') + stp + (K.extraStart ? K.extraStart(cls) : '');
   if (start) h += grp(3, K.startTitle || 'Start and stopping', start);
   $('setup').innerHTML = h;
@@ -3816,7 +3826,7 @@ function applyCase(c) {
   S.speed = c.speed || (KINDS[CLS[c.cls].kind].defaultSpeed ? KINDS[CLS[c.cls].kind].defaultSpeed(c.cls) : 30);
   $('speed').value = S.speed; $('speed').oninput();
   $('caseSel').value = c.id;
-  CUR.caseNote = `<b>${esc(c.title)}.</b> ${c.note}`;
+  CUR.caseNote = `<b>${esc(c.title)}.</b> ${c.note}` + xplCase(c.id) + xplFold('class.' + c.cls, `Background: ${CLS[c.cls].name}`, CLS[c.cls].blurb);
   loadProblem(true);
   PLAY = true; updPlay();
 }
@@ -3824,6 +3834,679 @@ function buildCases() {
   const groups = CLASSES.map((cl) => ({ cl, list: CASES.filter((c) => c.cls === cl.id) })).filter((g) => g.list.length);
   $('caseSel').innerHTML = '<option value="">Choose a ready-made case…</option>' + groups.map((g) => `<optgroup label="${esc(g.cl.name)}">${g.list.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</optgroup>`).join('');
 }
+
+/* =====================================================================
+   Explanations: every case answers three questions (what it is, why it
+   happens, what to keep in mind) and every topic gives its mathematics and
+   its assumptions. Text between backticks is mathematics: _ and ^ start a
+   subscript or superscript, with {} around more than one character.
+   ===================================================================== */
+const XPL_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const xplEsc = (s) => String(s).replace(/[&<>"]/g, (c) => XPL_ESC[c]);
+function xplMath(s) {
+  let h = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if ((c === '_' || c === '^') && i + 1 < s.length) {
+      const tag = c === '_' ? 'sub' : 'sup';
+      let body;
+      if (s[i + 1] === '{') {
+        let d = 1, j = i + 2;
+        while (j < s.length && d) { if (s[j] === '{') d++; else if (s[j] === '}') d--; j++; }
+        body = s.slice(i + 2, j - 1); i = j - 1;
+      } else { body = s[i + 1]; i++; }
+      h += `<${tag}>${xplMath(body)}</${tag}>`;
+    } else if (/[A-Za-z]/.test(c)) {
+      let j = i; while (j < s.length && /[A-Za-z]/.test(s[j])) j++;
+      const w = s.slice(i, j); h += w.length === 1 ? `<i>${w}</i>` : w; i = j - 1;
+    } else h += xplEsc(c);
+  }
+  return h;
+}
+const xplText = (s) => s.split('`').map((t, i) => (i % 2 ? `<span class="xpl-m">${xplMath(t)}</span>` : xplEsc(t))).join('');
+const xplCols = (heads, texts) => `<div class="xpl">${heads.map((t, i) => `<div><b class="xpl-h">${t}</b><p>${xplText(texts[i])}</p></div>`).join('')}</div>`;
+const xplTopicCols = (id, head = 'The math') => (XPL_TOPICS[id] ? xplCols([head, 'Assumptions and limits'], XPL_TOPICS[id]) : '');
+// The background of a topic, folded away: name and blurb come from the page, the rest from XPL_TOPICS.
+const xplFold = (id, title, blurb, head) => (XPL_TOPICS[id] ? `<details class="xpl-t"><summary>${xplEsc(title)}</summary>${blurb ? `<p>${blurb}</p>` : ''}${xplTopicCols(id, head)}</details>` : '');
+const xplCase = (id) => (XPL_CASES[id] ? xplCols(['What it is', 'Why it happens', 'Keep in mind'], XPL_CASES[id]) : '');
+// Some algorithm ids mean different things in different classes: 'tsp.sa' wins over 'sa'.
+const xplAlgo = (cls, A) => { const id = `${cls}.${A.id}`; return xplFold(XPL_TOPICS[id] ? id : A.id, 'More about this method', '', 'How it works'); };
+const XPL_CASES = {
+  'rosen-bfgs': [
+    'The Rosenbrock function `100(y − x²)² + (1 − x)²`, whose minimum (1, 1) lies in a curved, flat valley.',
+    'BFGS remembers how the gradient changed. From this it learns that the valley is steep across and flat along, and takes long steps in the right direction.',
+    'The curvature changes along the bend, so the matrix is always slightly out of date. Only near the minimum does it become accurate and convergence fast.',
+  ],
+  'rosen-gd': [
+    'The same valley, using only the current slope.',
+    'At the minimum the condition number is about 2500. The step must suit the steep direction and is then tiny in the flat one.',
+    'Each step is cheap, so counting iterations is not entirely fair. In a problem with millions of variables gradient methods are still the only option.',
+  ],
+  'quad-gd': [
+    'An elongated bowl, 50 times steeper in one direction than in the other.',
+    'The search along a line ends where the path touches a contour. There the gradient is perpendicular to the path, so the next step turns by 90°.',
+    'The factor 0.92 is the worst case, which almost every start approaches. The best possible step length is not the best strategy: shorter steps chosen differently are faster.',
+  ],
+  'quad-cg': [
+    'The same bowl with directions that respect its shape.',
+    'Two directions are conjugate if minimising along the second does not spoil the result of the first. So each direction has to be searched only once.',
+    'Rounding errors destroy the exact property in large problems. CG is then used as an iterative method, with preconditioning.',
+  ],
+  'quad-newton': [
+    'A bowl that is exactly quadratic, solved with exact curvature.',
+    'Newton’s step transforms the ellipses into circles, and in a circular bowl the gradient points straight to the centre.',
+    'This is no evidence of Newton’s strength in general, only of the match between model and function. The interesting question is what happens on other functions.',
+  ],
+  'himmel-newton': [
+    'A function with four minima, one maximum and four saddles, started in the wrong neighbourhood.',
+    'Newton looks for a point where the gradient vanishes. Where the surface curves downwards, that is a maximum.',
+    'Therefore always check the Hessian at the end. The modification adds a multiple of the identity until the step points downhill.',
+  ],
+  'dwell-newton': [
+    'Two valleys with a ridge in between, and a start near the ridge.',
+    'Across the ridge the curvature is negative, so the model has its stationary point on the ridge itself. Pure Newton goes there.',
+    'A saddle looks like a solution to anyone who only tests ∇f = 0. A tiny push along the negative curvature leads away from it.',
+  ],
+  'rosen-tr': [
+    'A step that is limited to the area in which the model can be believed.',
+    'If the prediction was good, the circle grows; if not, the step is discarded and the circle shrinks. For a small circle the path follows the gradient, for a large one Newton.',
+    'Line search chooses the direction first and then the length. A trust region chooses the length first, which copes better with bad Hessians.',
+  ],
+  'rosen-nm': [
+    'Three points that explore a landscape as if in fog, knowing only heights.',
+    'The worst corner is mirrored through the others. If that goes well, the triangle stretches; if not, it contracts. So it adapts its shape to the valley.',
+    'Popular for noisy measurements with few variables. In smooth problems BFGS with numerical derivatives is almost always better.',
+  ],
+  'rosen-adam': [
+    'The usual method for neural networks, on a problem with exact gradients.',
+    'Dividing by the size of recent gradients makes the step independent of the slope: quick in the flat, careful on the wall.',
+    'That is also why it does not become precise. The step does not shrink when the gradient does, so it circles around the minimum.',
+  ],
+  'rosen-mom': [
+    'A heavy ball rolling through the valley.',
+    'Across the valley pushes alternate and cancel, along it they accumulate. So the ball gains speed in the useful direction.',
+    'At the end it has too much speed and overshoots. Friction (1 − β) and step size must match the curvature, which you normally do not know.',
+  ],
+  'vabs-bfgs': [
+    'A valley with a sharp crease instead of a rounded floor.',
+    'On the crease the gradient jumps from one side to the other. BFGS interprets this as enormous curvature, and its steps become tiny.',
+    'The minimum of |x| has no gradient equal to 0, so the usual stopping test does not work either. Rewriting it as a linear program solves the problem exactly.',
+  ],
+  'vabs-hj': [
+    'The same creases, seen by a method that only compares.',
+    'Each coordinate is tested in both directions, and the better value wins. Whether a derivative exists plays no role.',
+    'It works here because the creases run along the axes. If they were diagonal, both axis directions could go uphill and the search would be stuck.',
+  ],
+  'rast-bfgs': [
+    'A bowl covered with regular dimples: `20 + Σ (x_i² − 10 cos 2πx_i)`.',
+    'BFGS uses local information only, and every dimple looks like a goal. It cannot know that there is a deeper one elsewhere.',
+    'Many starts help in two dimensions. In 10 dimensions there are about 10¹⁰ dimples, and starting at random becomes hopeless.',
+  ],
+  'rast-pso': [
+    'Thirty searchers who tell each other their best discoveries.',
+    'Each is drawn to its own best point and to that of the group, and overshoots. In doing so it crosses many dimples.',
+    'Here the solution lies at the centre and on the axes, which favours the swarm. On a shifted and rotated version of the function the success is smaller.',
+  ],
+  'ackley-cma': [
+    'A nearly flat plain with small bumps and a deep funnel in the middle.',
+    'From each group of samples the better half shapes the next distribution. The bumps average out, and the slight general slope remains visible.',
+    'Only the ranking of the values is used. If the funnel were very narrow and off to one side, CMA-ES would miss it as well.',
+  ],
+  'rosen-cma': [
+    'The curved valley, without a single derivative.',
+    'Successful samples lie along the valley. The covariance learns this direction, so the next samples are elongated in the same way.',
+    'BFGS learns the same from gradients and needs far fewer evaluations. If gradients are available, use them.',
+  ],
+  'styb-ga': [
+    'Four basins of different depth, with the start in the worst.',
+    'The population covers the whole region at first. Better basins get more offspring, and after some generations the others are empty.',
+    'If the best basin is not hit at the start, only a lucky mutation helps. Diversity is the real resource of such methods.',
+  ],
+  'camel-sa': [
+    'A walk that is allowed to go uphill, but less and less.',
+    'Metal that cools slowly forms orderly crystals. Similarly the walker at first jumps over ridges and later remains in a deep valley.',
+    'The function has two equally deep minima, so either is right. How well it works depends on whether T starts on the scale of the differences in height.',
+  ],
+  'branin-de': [
+    'A landscape with three equally good solutions.',
+    'At first there are individuals in all three basins. Chance differences grow through selection until everyone sits in one.',
+    'DE therefore finds one solution and not all of them. If you need all three, use many starts or methods that preserve niches.',
+  ],
+  'fit-newton': [
+    'Finding the decay rate from ten measurements.',
+    'Each point (a, b) of the map is a complete curve, and the height is its misfit. The minimum is the curve that suits the data best.',
+    'b is inside the exponent, so there is no direct formula. Gauss–Newton and Levenberg–Marquardt use the structure of a sum of squares and need no second derivatives.',
+  ],
+  'rosen5-lbfgs': [
+    'The banana valley with five variables. Only a cut through it can be shown.',
+    'The map changes because the other three variables move on. The path can appear to go uphill, although f falls in the full space.',
+    'Five variables are small for L-BFGS. Its advantage in memory begins at some thousands.',
+  ],
+  'half-pen': [
+    'The point of a half-plane nearest to a target, found from the forbidden side.',
+    'A violation costs money, and as the price rises the solution moves closer to the boundary. It is reached exactly only in the limit.',
+    'If you stop early, the result violates the constraint slightly. In engineering you would add a safety margin.',
+  ],
+  'half-bar': [
+    'The same problem from the permitted side.',
+    'The wall pushes away from the boundary, the objective pulls towards it. When the wall weakens, the balance moves closer.',
+    'Every intermediate result is feasible, which is valuable if you have to stop. For that you need a feasible starting point.',
+  ],
+  'two-sqp': [
+    'Two curved constraints, both active at the solution.',
+    'In every step curves become lines and the objective a parabola. That problem can be solved exactly, and its solution is the next point.',
+    'Two active constraints in two dimensions fix the point completely. SQP then behaves like Newton’s method for a system of equations.',
+  ],
+  'circ-alm': [
+    'Searching for the best point on a circle.',
+    'At the solution you cannot improve f by sliding along the circle. Hence ∇f has no part along it and is parallel to the gradient of the constraint.',
+    'μ = ½ means that f changes by about ½ per unit of change in the constraint value. For an equality the sign of μ is free.',
+  ],
+  'rosdisk-sqp': [
+    'The banana valley with a fence that cuts off its lowest point.',
+    'Without the fence the solution would be (1, 1). Now f and the circle balance each other: the path along the valley ends at the fence.',
+    'A positive multiplier shows that the constraint costs something. If it were 0, the fence would have no effect.',
+  ],
+  'g06-de': [
+    'A permitted region so thin that random points almost never hit it.',
+    'Deb’s rules: feasible beats infeasible, and among infeasible ones the smaller violation wins. So the population is first led into the region and then to the optimum.',
+    'SQP solves this in a few steps, because the constraints are smooth. Population methods show their value where that is not the case.',
+  ],
+  'mishra-cma': [
+    'A rugged surface inside a circle.',
+    'The samples can lie on several slopes at once, and the distribution follows the promising ones. Gradient methods see only their own valley.',
+    'CMA-ES does not guarantee the global optimum either. Several starts with a growing population increase the confidence.',
+  ],
+  'bar3-sqp': [
+    'Three bars carry one load. How thin can they be?',
+    'The volume falls when areas shrink, while stresses rise. At the optimum one bar has reached its limit, and the other areas adjust to it.',
+    'Not every bar is fully used, because the structure is statically indeterminate. The two outer bars are assumed to be equal by symmetry.',
+  ],
+  'cant-sqp': [
+    'Width and depth of a beam of minimum weight.',
+    'Stiffness grows with depth cubed but only linearly with width. So the optimiser makes the beam as deep as the ratio limit permits.',
+    'Without the ratio limit you would get a thin sheet that tips over sideways. The constraint stands in for a failure that the model does not contain.',
+  ],
+  'spring-de': [
+    'Wire thickness, coil diameter and number of coils of a spring of minimum weight.',
+    'DE takes its step lengths from the population, separately for each variable. So it does not matter that one is 200 times larger than another.',
+    'The number of coils comes out as a fraction. That is acceptable for springs, while standard wire diameters would require a discrete choice.',
+  ],
+  'weld-sqp': [
+    'A beam welded to a wall: dimensions of the seam and the beam at the lowest cost.',
+    'Shear stress, bending stress, deflection and buckling limit the design. SQP uses their derivatives, so it needs few steps.',
+    'A classic benchmark with known solutions for several slightly different formulations. Compare results only if the formulas agree.',
+  ],
+  'vessel-pen': [
+    'A pressure vessel with walls, heads, radius and length at minimum cost.',
+    'If the penalty is small compared with the cost, it is worth violating the rules. Only when a violation costs more than it saves does the method return.',
+    'Scale constraints to a size of about 1 before using penalties. In the original problem the plate thicknesses also come only in steps of 1/16 inch.',
+  ],
+  'line-golden': [
+    'Searching for the lowest point of a curve with as few measurements as possible.',
+    'Compare two inner points: the minimum cannot lie beyond the higher one. Due to the golden ratio one point can be used again.',
+    'No assumption about smoothness is needed, only that there is a single valley. In exchange, the progress is steady and never accelerates.',
+  ],
+  'line-brent': [
+    'A cautious and a quick method combined.',
+    'Near a minimum almost every smooth curve looks like a parabola, so its vertex is an excellent guess. If the guess is implausible, the bracket is cut as before.',
+    'This is the standard routine in many libraries. It does not evaluate derivatives, but it exploits smoothness.',
+  ],
+  'line-newton-flat': [
+    'The function `(x − 2)⁴ + 0.05(x − 2)²`, whose minimum is extremely flat.',
+    'Away from the minimum the fourth power dominates, and for it Newton’s step shrinks the error only to 2/3 each time. Quadratic convergence starts late, when the small square term takes over.',
+    'A small derivative here does not mean that you are close to the solution. For a pure fourth power, a step three times as long would hit the minimum at once.',
+  ],
+  'line-forrester': [
+    'A curve with two valleys, searched by a method that assumes one.',
+    'Two function values decide which part is thrown away. If the deeper valley is narrow, the values do not reveal it.',
+    'The method does not notice its mistake. When in doubt, begin with a coarse grid.',
+  ],
+  'line-armijo': [
+    'Not a search for the minimum but for a step that is good enough.',
+    'The red line demands a certain share of the decrease promised by the slope. The step is halved until the point lies below it.',
+    'An exact search along each direction is a waste, because the direction itself is only approximate. Two or three trials usually suffice.',
+  ],
+  'line-kink': [
+    'A curve with a sharp bend at the minimum.',
+    'The secant method assumes that f′ passes smoothly through zero. Here it jumps, so the calculated points leap back and forth.',
+    'Kinks arise in practice from absolute values, maxima and piecewise tariffs. Choose a method that needs only function values, or reformulate.',
+  ],
+  'lp-wyndor': [
+    'A factory makes doors and windows in three plants with limited hours.',
+    'Profit is linear, so moving in a good direction always pays until a limit stops you. The best point is therefore at a corner.',
+    'If the profit lines run parallel to an edge, the whole edge is optimal. The shadow prices show which plant’s hours are worth extra money.',
+  ],
+  'lp-diet': [
+    'The cheapest food that supplies enough nutrients.',
+    'Buying nothing violates the minimum requirements, so 0 is not a permitted start. Phase 1 minimises the sum of the violations.',
+    'If phase 1 does not reach 0, there is no feasible solution at all. That is a result too, and not a failure.',
+  ],
+  'lp-klee': [
+    'A cube deformed so that the usual rule goes to every corner.',
+    'The rule takes the column with the largest gain per unit. Here this always leads to the neighbour that is only slightly better.',
+    'With n variables there are `2^n` corners. On practical problems nothing of the kind happens, and other pivoting rules handle this cube quickly.',
+  ],
+  'lp-ipm': [
+    'The same corner, approached through the interior.',
+    'A logarithmic barrier keeps away from all edges. As its weight falls, the path bends towards the optimal corner.',
+    'The number of steps hardly depends on size, but each one solves a linear system. For very large problems this is often faster than the simplex method.',
+  ],
+  'lp-enum': [
+    'Testing all candidates without any strategy.',
+    'Each pair of lines has an intersection. The feasible ones are the corners, and one of them is optimal.',
+    'The simplex method visits only a few of these. The comparison shows how much is gained by moving to a better neighbour each time.',
+  ],
+  'lp-3d': [
+    'Three products make a region with flat faces in space.',
+    'Each constraint cuts off a piece. The simplex method travels along edges where two faces meet.',
+    'In higher dimensions the picture remains valid but cannot be drawn. A corner is then a point where at least n constraints are active.',
+  ],
+  'ilp-bb': [
+    'Whole numbers only: divide the problem until the pieces are easy.',
+    'The fractional value is excluded by two cases, y ≤ 3 and y ≥ 4. Each LP gives an upper limit for everything below it.',
+    'In the end the proof lies in the pruned branches: none of them could contain anything better than (0, 5).',
+  ],
+  'ilp-round': [
+    'The obvious shortcut and why it fails.',
+    'The optimal integer point is not close to the LP optimum but at the other end of the region. Rounding looks only at the immediate neighbours.',
+    'Here 34 instead of 40 is a loss of 15%. The LP value 41.25 shows at least how much a better solution could bring.',
+  ],
+  'ilp-gomory': [
+    'Cutting off corners without losing a single integer point.',
+    'From a row of the tableau follows an inequality that whole numbers always satisfy. The current fractional optimum violates it.',
+    'If you added all necessary cuts, you would get the convex hull of the integer points, and the LP would suffice. Finding all of them is as hard as the problem.',
+  ],
+  'ilp-knap': [
+    'Which of eight items go into the rucksack?',
+    'At each node the LP says how much would be possible if one item could be divided. If that is less than the best packing so far, the branch is dropped.',
+    '“Best bound first” usually needs fewer nodes, “depth first” finds good solutions earlier and needs less memory.',
+  ],
+  'tsp-2opt': [
+    'A tour that is repaired by exchanging two edges.',
+    'Of the two ways to join four end points, one crosses the other. Uncrossing shortens the tour because of the triangle inequality.',
+    'The end depends on the start. From several starts you get different local optima, and the best of them is often quite good.',
+  ],
+  'tsp-aco': [
+    'Virtual ants that choose the next city by distance and scent.',
+    'Good tours leave more scent, so their edges are chosen more often. Evaporation lets early mistakes fade.',
+    'In the background it is a learned probability for each edge. The biological picture explains the origin, not the quality.',
+  ],
+  'tsp-sa': [
+    'Starting with chaos and slowly cooling down.',
+    'When it is hot, worse tours are accepted, and the rough structure forms. As it cools, only improvements remain and the details are settled.',
+    'Compare with 2-opt from the same start: that takes every improvement at once and gets stuck earlier.',
+  ],
+  'tsp-nn': [
+    'A traveller who always goes to the next city and never plans ahead.',
+    'In the beginning there are plenty of near neighbours. Cities that were left out have to be collected at the end over long distances.',
+    'As a starting point for 2-opt it is still better than a random tour, since most of its edges are already good.',
+  ],
+  'tsp-hk': [
+    'The guaranteed best tour for twelve cities.',
+    'For each set of cities and each last city, only the shortest way is remembered. All others can be forgotten, because the rest of the trip does not depend on them.',
+    'Each additional city doubles the effort. For 12 it takes a moment, for 40 it is impossible in this way.',
+  ],
+  'tsp-circle-ga': [
+    'Cities on a circle, where you see the solution at once.',
+    'The algorithm does not know the circle, only distances. Crossover mixes pieces from two tours and tears neighbours apart.',
+    'A test with a known optimum shows the weakness clearly. Combined with 2-opt the genetic algorithm becomes a strong method.',
+  ],
+  'moo-nsga-fon': [
+    'Two objectives that pull towards different points, and all compromises in between.',
+    'Those who are dominated drop out, and among equals those with more space around them stay. So the population moves to the front and spreads along it.',
+    'The result is a set of proposals. With 100 points there are gaps, and no point is exactly optimal.',
+  ],
+  'moo-ws-fon': [
+    'The same front, searched with weighted sums.',
+    'On a front that is bent inwards, a mixture of the two extremes always beats the middle. So for every weight an extreme wins.',
+    'Someone who tries many weights and always gets the extremes might conclude that there are no compromises. That would be wrong.',
+  ],
+  'moo-beam': [
+    'A round beam, as light and at the same time as stiff as possible.',
+    'Weight grows with d², stiffness with d⁴. So the front is steep at first: a little more weight buys a lot of stiffness.',
+    'Look for the bend at which additional weight brings little. That is a rule of thumb; the right choice depends on the use.',
+  ],
+  'moo-zdt3': [
+    'A test function whose front consists of five pieces.',
+    'Between the pieces there are designs that others dominate. A method has to find each piece separately and keep points on all of them.',
+    'In an application, gaps mean that some compromises do not exist. Interpolating between two points on the front would then be misleading.',
+  ],
+  'moo-binh-eps': [
+    'Working through the compromises step by step: how good can f₁ be if f₂ may be at most ε?',
+    'Each value of ε gives one point. This also reaches parts of the front that bend inwards.',
+    'With evenly spaced ε the points are evenly spaced in f₂, not along the curve. Steep parts are therefore thinly covered.',
+  ],
+  'bo-forrester': [
+    'Finding the minimum of an expensive function with a dozen measurements.',
+    'The model gives a prediction and an uncertainty for every point. Expected improvement is high where the prediction is low or the uncertainty large.',
+    'The band rests on the assumption of a smooth function. It describes what the model believes and need not contain the truth.',
+  ],
+  'bo-branin': [
+    'The same idea with two variables and 30 measurements.',
+    'At first the points spread out, later they cluster around the three equal minima. After each measurement the model is recalculated.',
+    'Differential evolution needs hundreds or thousands of evaluations for the same task. The advantage counts only if each one is expensive.',
+  ],
+  'bo-ucb': [
+    'A more curious search: being uncertain is worth a lot here.',
+    '`μ − κσ` is an optimistic estimate of how low the function could be. Large κ favours unexplored areas.',
+    'κ should depend on the budget. With few evaluations left it is better to exploit what you know.',
+  ],
+  'topo-mbb': [
+    'Where does material belong in a beam that is loaded in the middle? Half of it is shown.',
+    'Elements with a lot of strain energy carry load and get more material, idle ones less. Penalising intermediate values makes grey unattractive.',
+    'The result depends on the mesh, the filter and the volume. More volume gives thicker bars and not simply the same shape.',
+  ],
+  'topo-cant': [
+    'A bracket fixed at the left and loaded at the right.',
+    'The force flows in tension and compression bars that cross at right angles, along the principal stress directions. Near ±45° they carry shear with little material.',
+    'Michell’s ideal has infinitely many thin bars. The filter radius sets the minimum thickness and so limits the number.',
+  ],
+  'topo-bridge': [
+    'Two supports, one load, and an empty space above.',
+    'An arch carries in compression, and hangers pass the load up to it. The horizontal thrust goes into the supports or into a tie at the bottom.',
+    'Compression raises the question of buckling, which is not checked here. A thin arch could fail in spite of its high stiffness.',
+  ],
+  'topo-lbrk': [
+    'An L-shaped part with a prohibited area at the upper right.',
+    'Less loaded elements are removed little by little, and bars remain that lead around the corner.',
+    'At the inside corner the stress is very high, since the method optimises stiffness only. For strength you would need stress constraints or a rounded corner.',
+  ],
+  'truss-ten-sqp': [
+    'A standard example since the 1960s: ten bars, two loads, minimum weight.',
+    'The displacement at the tip governs. Material goes where it reduces this displacement most per kilogram, not where the stress is high.',
+    'The optimal areas can take any value. Real catalogues have discrete sections, and then the weight is somewhat higher.',
+  ],
+  'truss-ten-fsd': [
+    'Every bar gets just as much area as it needs.',
+    'New areas change the forces, and new forces the areas. After a few rounds both agree.',
+    'It is fast because no derivatives are used. That the result is optimal here has been checked and is not a general rule.',
+  ],
+  'truss-fsd-disp': [
+    'The same recipe with a requirement that does not suit it.',
+    'Scaling all areas up equally reduces the displacement, but also thickens bars that hardly contribute to it.',
+    '10% too heavy can be acceptable for a first estimate. The difference shows when the simple rule is no longer good enough.',
+  ],
+  'truss-pratt': [
+    'A bridge with vertical posts and diagonals, with symmetrical pairs of bars.',
+    'The bending moment is largest in the middle and is carried by the chords. The shear force is largest at the supports and is carried by the diagonals.',
+    'That is why one uniform section wastes material. Only one load case is considered; moving traffic would load other bars.',
+  ],
+};
+const XPL_TOPICS = {
+  'class.line': [
+    'For one variable, `x*` is a minimum if `f′(x*) = 0` and `f″(x*) > 0`. A bracket is an interval that surely contains a minimum. Function values alone locate it only to about `√ε ≈ 10⁻⁸` relative accuracy, because f is flat there.',
+    'Most methods here assume one minimum in the interval (unimodal). With several, they return one of them without telling you.',
+  ],
+  'class.unc': [
+    'Necessary: `∇f(x*) = 0`. Sufficient: in addition the Hessian `∇²f(x*)` is positive definite. The condition number `κ = λ_{max}/λ_{min}` of the Hessian measures how elongated the valley is, and with it how hard the problem is.',
+    'Gradient methods find a local minimum near the start. Only for convex functions is every local minimum also global.',
+  ],
+  'class.con': [
+    'KKT conditions: `∇f + Σ λ_i∇g_i + Σ μ_j∇h_j = 0`, `g_i ≤ 0`, `h_j = 0`, `λ_i ≥ 0`, `λ_i g_i = 0`. The multiplier `λ_i` says how much f would improve per unit of loosening constraint i.',
+    'KKT is necessary only if the constraints are well behaved at the point, and sufficient only for convex problems.',
+  ],
+  'class.lp': [
+    'Primal: `max c^T x`, `Ax ≤ b`, `x ≥ 0`. Dual: `min b^T y`, `A^T y ≥ c`, `y ≥ 0`. At the optimum both values agree, and `y_i` is the shadow price of resource i.',
+    'Everything must be proportional, additive and divisible, with known data. A shadow price holds only for small changes, until the set of active constraints changes.',
+  ],
+  'class.ilp': [
+    'The LP relaxation ignores that x must be whole. For maximisation `z_{LP} ≥ z_{ILP}`, and the difference is the integrality gap. If all corners of the region are integer, the LP already solves the problem.',
+    'There is no general optimality condition as for smooth problems. Optimality is proven by bounds, not by derivatives.',
+  ],
+  'class.tsp': [
+    'Number of tours: `(n − 1)!/2`. For n random points in area A the best tour is about `0.7124·√(nA)` long. Gap = (tour − optimum)/optimum.',
+    'Distances are symmetric and straight. With one-way streets the asymmetric version applies, and 2-opt no longer fits directly.',
+  ],
+  'class.moo': [
+    'x dominates y if `f_i(x) ≤ f_i(y)` for all i and `<` for at least one. The Pareto set contains all designs that nobody dominates, the front their objective values.',
+    'Optimisation ends at the front. Choosing a point on it requires preferences, which no algorithm can supply.',
+  ],
+  'class.bo': [
+    'Prior `f ~ GP(m, k)`. After n samples: `μ(x) = k^T(K + σ_n²I)^{−1}y` and `σ²(x) = k(x, x) − k^T(K + σ_n²I)^{−1}k`, with K the kernel between the samples and k their kernel with x.',
+    'It pays when an evaluation costs minutes or money. For cheap functions the overhead is larger than the saving.',
+  ],
+  'class.topo': [
+    'Compliance `c = F^T U` is the work done by the load: small means stiff. Maximum stiffness for a given amount of material is sought. A filter averages over neighbours, to prevent checkerboards and dependence on the mesh.',
+    'Stiffness for one load case is optimised, not strength, buckling or manufacturability. The result is a proposal for a shape and not a finished part.',
+  ],
+  'class.truss': [
+    'Bar force `N_i`, stress `σ_i = N_i/A_i`, weight `W = Σ ρ l_i A_i`. Displacement from virtual work: `u = Σ N_i n_i l_i/(E A_i)`, with `n_i` the bar force under a unit load.',
+    'Bars take only tension and compression, and joints are frictionless. Buckling of compressed bars is not included unless the allowable stress accounts for it.',
+  ],
+  'golden': [
+    'φ satisfies `φ² = 1 − φ`, so one of the two inner points can be reused after every cut. Each new evaluation therefore shortens the bracket by the same factor. For a hundredth of the length you need about 10.',
+    'Needs a single minimum, but neither derivatives nor smoothness.',
+  ],
+  'fib': [
+    '`F_n` are the Fibonacci numbers 1, 1, 2, 3, 5, 8, … With N evaluations the bracket shrinks to about `1/F_N` of its length, which no other method using only values can beat in the worst case.',
+    'You must fix N in advance. The gain over golden section is tiny, so it is mostly of theoretical interest.',
+  ],
+  'bisect': [
+    'After n steps the bracket is `(b − a)/2^n` long. That takes ten steps for a factor of 1000. Only the sign of f′ is used and not its size.',
+    'Needs a derivative and a change of sign. It finds a zero of f′, which is a minimum only if f′ goes from minus to plus.',
+  ],
+  'parab': [
+    'Through three points runs exactly one parabola; its lowest point is the next guess u. Near a smooth minimum f looks like a parabola, so the guesses improve quickly.',
+    'If the three points lie nearly on a line, the formula divides by almost 0. If the parabola opens downwards, it finds a maximum.',
+  ],
+  'brent': [
+    'A parabolic step is accepted only if it falls inside the bracket and is shorter than half the step before last. Otherwise a golden-section step follows. That guarantees progress in every case.',
+    'Still local: with several minima it finds one of them. When derivatives are cheap, methods using them are faster.',
+  ],
+  'newton1': [
+    'Minimises the parabola with the same value, slope and curvature as f. Near the minimum `e_{k+1} ≈ C e_k²`, with e the error and `C = f‴/(2f″)`: the number of correct digits doubles.',
+    'If f″ < 0 the step goes to a maximum, and if f″ ≈ 0 it goes very far. It needs a good start or a safeguard.',
+  ],
+  'secant': [
+    'Replaces f″ by the slope of the line through the last two values of f′. Errors satisfy `e_{k+1} ≈ C e_k e_{k−1}`, which gives order 1.618, the golden ratio.',
+    'One new derivative per step instead of two, so it is often faster than Newton per unit of work. It has the same dangers.',
+  ],
+  'armijo': [
+    '`c₁` (often 10⁻⁴) is the share of the decrease predicted by the slope that must really be achieved. If a step fails, α is multiplied by a factor, for example ½.',
+    'It prevents steps that are too long, not those that are too short. For quasi-Newton methods the Wolfe condition on the slope is added.',
+  ],
+  'grid': [
+    'With N intervals per pass and a zoom to the two around the best point, the bracket shrinks by `2/N` per pass.',
+    'Safe against several minima only if the first grid is fine enough to hit the right valley. In d dimensions it needs `N^d` points.',
+  ],
+  'gd': [
+    '`α_k` is the step length and ∇f the vector of partial derivatives. −∇f is perpendicular to the contour line, so it points to the centre only if the contours are circles.',
+    '“Steepest” depends on the units: rescaling the variables changes the direction. That is exactly what preconditioning uses.',
+  ],
+  'cd': [
+    'Each step solves a problem in one variable, often with a formula. On a quadratic it is the Gauss–Seidel method.',
+    'Needs smoothness: at a kink it can be stuck although a diagonal step would help. If only the penalty has kinks and is separable (as in the lasso), it works very well.',
+  ],
+  'mom': [
+    'β (often 0.9) is the share of the velocity that is kept. With constant gradient the speed tends to `α/(1 − β)` times it, so 10 times the plain step at β = 0.9.',
+    'The value of f can rise in between. Global guarantees exist only for some functions, and the best β depends on κ.',
+  ],
+  'nag': [
+    'The gradient is measured where the momentum is about to take you, so it brakes earlier. For convex problems with bounded curvature no method using only gradients has a better rate in general.',
+    'The advantage is proven for exact gradients. With noisy gradients or non-convex functions it often shrinks to nothing.',
+  ],
+  'adagrad': [
+    '`s_i` collects the squares of all past gradients of coordinate i. Coordinates with rare gradients therefore keep large steps, which helps with sparse data.',
+    'As s only grows, steps shrink forever, and the method may stop before it arrives.',
+  ],
+  'rms': [
+    's is a moving average with memory of about `1/(1 − ρ)` steps, so old gradients are forgotten. The step has length ≈ α in each coordinate, however small the gradient is.',
+    'That is why it does not settle at the minimum on its own. The learning rate has to be reduced.',
+  ],
+  'adam': [
+    '`m = β₁m + (1 − β₁)g`, `v = β₂v + (1 − β₂)g²`, corrected for the start by `m̂ = m/(1 − β₁^k)` and `v̂ = v/(1 − β₂^k)`. ε prevents division by 0.',
+    'There are simple convex examples in which it does not converge (Reddi, 2018). For smooth problems with exact gradients BFGS is far better.',
+  ],
+  'cg': [
+    'Directions are conjugate: `d_i^T A d_j = 0`. Fletcher–Reeves uses `β = ‖g_k‖²/‖g_{k−1}‖²`, Polak–Ribière `β = g_k^T(g_k − g_{k−1})/‖g_{k−1}‖²`.',
+    'The n-step property holds only for quadratics and exact line search. For general functions it needs restarts and an accurate line search.',
+  ],
+  'newton': [
+    '∇²f is the matrix of second derivatives. The step solves a linear system, about `n³/3` operations. It is invariant to linear changes of variables, so κ does not matter.',
+    'Far from the solution the Hessian may be indefinite; then it is modified or used in a trust region.',
+  ],
+  'bfgs': [
+    '`s = x_{k+1} − x_k`, `y = ∇f_{k+1} − ∇f_k`. The new matrix must satisfy `H_{k+1}y = s` and otherwise change as little as possible. If `y^T s > 0`, H stays positive definite, so every step points downhill.',
+    'Stores n² numbers. For non-smooth or noisy functions y contains rubbish and the matrix becomes useless.',
+  ],
+  'dfp': [
+    'Same condition `Hy = s` as BFGS, with the roles of s and y exchanged in the derivation. With exact line searches both give identical steps.',
+    'With inexact ones it recovers slowly when H is too large, which is why BFGS has replaced it.',
+  ],
+  'lbfgs': [
+    'm is usually 5 to 20, so memory is about `2mn` instead of n². The product H∇f is computed directly from the stored pairs.',
+    'It forgets older curvature, so it converges linearly. For ill-conditioned problems a larger m helps only to a certain extent.',
+  ],
+  'tr': [
+    'Δ is the radius, B the Hessian or an approximation, ρ the actual divided by the predicted decrease. Typical: ρ < ¼ shrinks Δ, ρ > ¾ at the edge doubles it.',
+    'The dogleg path requires a positive definite B. With an indefinite Hessian the subproblem has to be solved in another way.',
+  ],
+  'nm': [
+    '`x̄` is the centre of all vertices except the worst, `x_w`. Standard values: reflect 1, expand 2, contract ½, shrink ½.',
+    'It can converge to a point that is not a minimum (McKinnon, 1998). In more than about 10 dimensions it becomes very slow.',
+  ],
+  'hj': [
+    'At most 2n evaluations per exploration, then a leap along the total direction. If nothing improves, the step is halved, and its size at the end indicates the accuracy.',
+    'Only the coordinate directions are probed, so in a narrow diagonal valley it takes tiny steps.',
+  ],
+  'rand': [
+    'The chance of hitting a region with share p of the volume at least once in N trials is `1 − (1 − p)^N`. For 95% you need about `3/p` trials.',
+    'In 10 dimensions a region that takes up 10% of every side has p = 10⁻¹⁰. That is the curse of dimensionality.',
+  ],
+  'es11': [
+    'σ is the size of the mutations, d the number of variables. If more than one in five succeeds, the steps are too timid and σ grows; if fewer, it shrinks.',
+    'All directions are treated alike, so an elongated valley slows it down. CMA-ES removes this weakness.',
+  ],
+  'sa': [
+    'Δf is the increase, T the temperature. A step uphill by Δf = T is accepted with probability 37%. At fixed T the walk visits states with frequency proportional to `e^{−f/T}`.',
+    'The guarantee requires cooling so slow that complete enumeration would be quicker. In practice it is a good heuristic.',
+  ],
+  'ga': [
+    'Tournament: the better of a few random individuals becomes a parent. SBX creates children around the parents, close if the parents are close. Elitism keeps the best.',
+    'Crossover helps only if good properties can be combined. When the variables are strongly coupled, it often destroys what fits together.',
+  ],
+  'pso': [
+    'w is the inertia, r₁ and r₂ are random numbers in [0, 1]. The first pull goes to the particle’s own best point, the second to that of the swarm.',
+    'Random numbers act on each coordinate separately, so the swarm prefers the axes. If it contracts too early, it stays wherever it is.',
+  ],
+  'de': [
+    'F (about 0.5 to 0.9) scales the difference and CR is the share of coordinates taken from the mutant. As the population contracts, the differences get smaller automatically.',
+    'Needs many evaluations, typically 10 n individuals over hundreds of generations. A small CR suits separable problems, a large one coupled ones.',
+  ],
+  'cma': [
+    'm is the mean, C the covariance, `x_{i:λ}` the i-th best of λ samples. C learns something like the inverse Hessian without derivatives.',
+    'Only the order of the values counts, so any increasing transformation of f changes nothing. Beyond a few hundred variables the matrix gets expensive.',
+  ],
+  'pen': [
+    'r is the penalty factor and the bracket the squared violation. The minimum of Φ lies outside by about `λ/(2r)`, with λ the multiplier.',
+    'Larger r makes Φ steep across the boundary: κ grows in proportion to r. That is why r is increased gradually.',
+  ],
+  'bar': [
+    'The logarithm goes to infinity at the boundary, so no step can cross it. For convex problems the result for μ is at most `m·μ` worse than the optimum, with m constraints.',
+    'It needs a starting point strictly inside. Equality constraints have no interior and need a different treatment.',
+  ],
+  'alm': [
+    '`λ_i` and `μ_j` are estimates of the multipliers, ρ is a moderate penalty. After each round `λ ← max(0, λ + ρg)`: the remaining violation corrects the price.',
+    'As ρ stays finite, the subproblems remain well conditioned. The accuracy of the inner solution and the increase of ρ have to be balanced.',
+  ],
+  'sqp': [
+    'p is the step, B approximates the Hessian of the Lagrangian `L = f + Σ λ_i g_i + Σ μ_j h_j`. Each step solves a quadratic program and also delivers new multipliers.',
+    'The linearised constraints can contradict each other, and then a relaxation is necessary. Only a local solution is found.',
+  ],
+  'simplex': [
+    'In the tableau, the reduced cost shows how z changes per unit of a variable. The minimum ratio `b_i/a_{ie}` tells how far you can go before a constraint is violated.',
+    'If several ratios tie (degeneracy), a pivot may bring no progress and the method can cycle; Bland’s rule prevents that.',
+  ],
+  'ipm': [
+    'x, y, s are primal variables, dual variables and slacks, X and S the matching diagonal matrices, μ the average of `x_i s_i`, σ how strongly the step aims at the centre.',
+    'Ends near the middle of the optimal face, not at a corner. After a small change in the data it cannot restart as easily as the simplex method.',
+  ],
+  'enum': [
+    'm constraints and n variables give `C(m + n, n)` candidates: 10 for m = 3, n = 2, but more than 10²⁸ for m = n = 50.',
+    'Works only if an optimum exists: in an unbounded problem the best vertex is not the answer.',
+  ],
+  'bb': [
+    'Each node adds a bound to the LP. `z_{LP}(node)` is the best that is still possible there. If it does not beat the best integer solution found, the whole branch can be left out.',
+    'A good solution found early saves the most work. If you stop before the end, the remaining gap still tells you how far off you may be.',
+  ],
+  'gomory': [
+    'frac(a) is the part after the decimal point. In every integer solution the left side must be at least as large as frac(b̄), whereas at the LP optimum it is 0.',
+    'Cuts become ever flatter and the numbers ever more delicate. Modern solvers mix several kinds of cuts with branching.',
+  ],
+  'round': [
+    'With n fractional variables there are `2^n` ways of rounding, and all may be infeasible.',
+    'Acceptable for large quantities (10 000.4 screws), but dangerous for yes/no decisions.',
+  ],
+  'ienum': [
+    '`U_j` is the largest value of variable j. Ten variables from 0 to 9 already give 10¹⁰ points.',
+    'Useful for checking other methods on small examples.',
+  ],
+  'nn': [
+    'One pass over the cities, `n²` steps. In the worst case the tour is longer than the optimum by a factor that grows like log n.',
+    'The result depends on the starting city. Trying all of them and keeping the best costs little.',
+  ],
+  'ins': [
+    'c is the new city, u and v are neighbours in the tour so far. The increase is the detour via c.',
+    'More balanced than nearest neighbour, because a tour always exists. For distances with the triangle inequality it is at most twice as long as the best.',
+  ],
+  'two': [
+    'a–b and c–d are the edges removed, a–c and b–d the new ones; the section in between is reversed.',
+    'The end is a local optimum with respect to this move. 3-opt and Lin–Kernighan use larger moves and come much closer.',
+  ],
+  'tsp.sa': [
+    'ΔL is the change in length caused by a random 2-opt move. T starts near the typical size of such changes.',
+    'Cooling more slowly gives better tours, with a rapidly diminishing return.',
+  ],
+  'aco': [
+    'τ is the pheromone on an edge, `1/d` its attractiveness, β the influence of distance, ρ the evaporation. Only the best tour is reinforced.',
+    'With too little evaporation all ants soon follow the same tour. Without local improvement it is not competitive for large problems.',
+  ],
+  'tsp.ga': [
+    'Order crossover (OX) copies a section from one parent and fills in the rest in the order of the other. So each child is a valid tour.',
+    'What makes a tour good are its edges, and OX breaks many of them. Edge-based operators do better.',
+  ],
+  'hk': [
+    'S is the set of cities visited, j the last one. Only the set matters for the rest of the trip, not the order: that reduces `n!` to about `n² 2^n`.',
+    'Memory runs out before time does: n = 30 would need tens of gigabytes. Larger problems are solved by branch and cut.',
+  ],
+  'nsga2': [
+    'M is the number of objectives, N the population. Rank 1 is not dominated by anyone. The crowding distance is the gap to the neighbours on the same front.',
+    'With more than three objectives almost everything is non-dominated and the selection loses its grip. NSGA-III uses reference directions instead.',
+  ],
+  'ws': [
+    '`f̂` are the objectives scaled to a common range, w the weight of the first. Geometrically a line with slope `−w/(1 − w)` is pushed until it touches the front.',
+    'Points in a dent of the front are never touched. Equal steps in w do not produce equal steps on the front.',
+  ],
+  'eps': [
+    'ε is the largest value of f₂ that is allowed. Its multiplier is the exchange rate between the objectives at that point.',
+    'For some ε there may be no feasible solution. With many objectives the number of combinations explodes.',
+  ],
+  'moo.rand': [
+    'The archive keeps every design that is not dominated by another one so far.',
+    'The front is usually an extremely thin set, and random points almost never land on it. It serves as a baseline.',
+  ],
+  'bo': [
+    'μ and σ are prediction and uncertainty, `f_{best}` the best value so far, ξ an extra push to explore, φ and Φ density and distribution function of the normal distribution.',
+    'The kernel is an assumption about smoothness. If it is wrong, the uncertainty is too, and the method looks in the wrong places with great confidence.',
+  ],
+  'bo.rand': [
+    'Each evaluation ignores everything known so far.',
+    'In low dimensions with 30 points it is easy to beat. In high dimensions the lead of Bayesian optimisation shrinks.',
+  ],
+  'oc': [
+    '`x_e` is the density of element e, p = 3 the penalty exponent, V the volume. Optimality: the energy per unit of volume is equal in all grey elements. The update multiplies `x_e` by a power of that ratio.',
+    'For p > 1 the problem is not convex, so the result depends on the start. Without a filter it also depends on the mesh.',
+  ],
+  'beso': [
+    '`α_e` is the strain energy of the element, V* the target volume, ER the share removed per step. Averaging with the previous iteration calms the process.',
+    'A heuristic without proof of optimality. With too large steps, important members break off and do not return.',
+  ],
+  'fsd': [
+    'In a statically determinate truss forces do not depend on the areas, so one step is enough. Otherwise they are redistributed and you iterate; the exponent damps the changes.',
+    'It assumes that the lightest truss is one in which every bar is fully used. With several materials or a displacement limit that is wrong.',
+  ],
+};
 
 /* =====================================================================
    Fig. 4: race lab (race, multi-start / repeats, parameter sweep, basins)
